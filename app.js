@@ -6,7 +6,7 @@
 const STORE_KEY = 'sopt.keyblob.v1';
 const STORE_LOG = 'sopt.log.v1';
 const ITER = 200000;
-const APP_VERSION = 'v4';
+const APP_VERSION = 'v4.1';
 
 /* Тарифы. Код попадает в файл лицензии строкой TIER. */
 const TIERS = { standard: 'Стандарт', pro: 'PRO' };

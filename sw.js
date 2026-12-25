@@ -6,17 +6,17 @@
    сети нет. */
 
 const CACHE_PREFIX = 'sopt-lic-';
-const CACHE_VERSION = CACHE_PREFIX + 'v4';
+const CACHE_VERSION = CACHE_PREFIX + 'v4.1';
 
 const FILES = [
   './',
   './index.html',
-  './app.js?v=4',
+  './app.js?v=4.1',
   './manifest.webmanifest',
   './logo.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-512-maskable.png'
+  './icon-192.png?v=4.1',
+  './icon-512.png?v=4.1',
+  './icon-512-maskable.png?v=4.1'
 ];
 
 self.addEventListener('install', function (event) {
