@@ -3,115 +3,153 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#182134">
-<title>S Optimization — лицензии</title>
+<meta name="theme-color" content="#101014">
+<title>Генератор лицензий S</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="logo.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root {
-    --page: #f4f6fa;
-    --card: #ffffff;
-    --border: #dfe5ee;
-    --ink: #26303c;
-    --muted: #7a8698;
-    --green: #277a33;
-    --green-dark: #1d6029;
-    --dark: #182134;
-    --red: #b02a24;
+    color-scheme: dark;
+    --page: #09090b;
+    --card: #131317;
+    --control: #101014;
+    --border: #34343e;
+    --ink: #f5f4f7;
+    --muted: #b5b3c1;
+    --accent: #c1a0ff;
+    --selected: #211630;
+    --red: #ff9ba0;
+    --green: #9bd6a6;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; background: var(--page); color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 16px; line-height: 1.45;
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  body { padding-bottom: env(safe-area-inset-bottom); }
 
   header {
-    background: var(--dark); color: #fff;
-    padding: 18px 18px 16px; padding-top: calc(18px + env(safe-area-inset-top));
-    display: flex; align-items: center; gap: 14px;
+    background: var(--control); border-bottom: 1px solid var(--border);
+    padding-top: env(safe-area-inset-top);
   }
-  header img { width: 44px; height: 44px; border-radius: 10px; }
-  header h1 { font-size: 19px; margin: 0; font-weight: 700; letter-spacing: .2px; }
-  header p { margin: 2px 0 0; font-size: 12.5px; color: #9fb0c8; }
+  .header-content {
+    display: flex; align-items: center; gap: 12px;
+    max-width: 560px; margin: 0 auto; padding: 16px;
+  }
+  header img { width: 42px; height: 42px; border-radius: 10px; flex: none; }
+  header h1 { font-size: 18px; margin: 0; line-height: 1.25; }
+  header p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
 
   main { padding: 16px; max-width: 560px; margin: 0 auto; }
-
   .card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-    padding: 16px; margin-bottom: 14px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-bottom: 14px;
   }
-  .card h2 {
-    font-size: 12px; text-transform: uppercase; letter-spacing: .6px;
-    color: var(--muted); margin: 0 0 12px; font-weight: 700;
+  .card h2 { font-size: 19px; line-height: 1.25; margin: 0 0 16px; }
+
+  label, legend { display: block; font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+  input:not([type="radio"]), textarea {
+    width: 100%; padding: 12px; font: inherit; color: var(--ink);
+    background: var(--control); border: 1px solid var(--border); border-radius: 10px;
   }
-  label { display: block; font-size: 13.5px; font-weight: 600; margin: 0 0 6px; }
-  input, select, textarea {
-    width: 100%; padding: 12px 13px; font-size: 16px; color: var(--ink);
-    background: #fff; border: 1px solid var(--border); border-radius: 10px;
-    outline: none; font-family: inherit;
+  :is(button, input, textarea):focus-visible, .license:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
   }
-  input:focus, select:focus, textarea:focus { border-color: #7ea6d8; box-shadow: 0 0 0 3px rgba(61,130,206,.15); }
-  select { background: #fff; }
-  input.mono, textarea.mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: .3px; }
+  :is(input, textarea)[aria-invalid="true"] { border-color: var(--red); }
+  input::placeholder, textarea::placeholder { color: #9593a3; opacity: 1; }
+  input.mono, textarea.mono { font-family: ui-monospace, Consolas, monospace; }
   textarea { resize: vertical; min-height: 96px; }
-  .field { margin-bottom: 14px; }
-  .hint { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+  textarea.id-input {
+    display: block; field-sizing: content; min-height: 48px; max-height: 96px;
+    resize: none; overflow-wrap: anywhere;
+  }
+  .field { margin-bottom: 16px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+
+  .tier-field { border: 0; padding: 0; margin: 0 0 16px; min-inline-size: 0; }
+  .tier-field legend { padding: 0; }
+  .tier-option {
+    display: flex; align-items: center; gap: 8px; min-height: 48px;
+    margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--control); cursor: pointer;
+  }
+  .tier-option input {
+    width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--accent);
+  }
+  .tier-option:has(input:checked) { border-color: var(--accent); background: var(--selected); }
 
   button {
-    width: 100%; border: 0; border-radius: 12px; padding: 15px;
-    font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer;
-    background: #fff; color: var(--ink); border: 1px solid var(--border);
+    width: 100%; min-height: 48px; border-radius: 10px; padding: 10px;
+    font: inherit; font-weight: 650; cursor: pointer;
+    background: var(--control); color: var(--ink); border: 1px solid var(--border);
   }
-  button.primary { background: var(--green); color: #fff; border-color: transparent; }
-  button.primary:active { background: var(--green-dark); }
-  button.ghost { background: #fff; }
-  button:disabled { opacity: .5; }
-  .row { display: flex; gap: 10px; }
-  .row > * { flex: 1; }
+  button.primary { background: #6132a0; color: #fff; border-color: #8653c7; }
+  button:active:not(:disabled) { filter: brightness(1.16); }
+  button.issue:not(:disabled) {
+    background-image: linear-gradient(110deg, #4d248b 25%, #7542b5 50%, #4d248b 75%);
+    background-size: 210% 100%; animation: issue-shine 4s linear infinite alternate;
+  }
+  button.issue:active:not(:disabled) { transform: scale(.99); }
+  button:disabled {
+    background: #26262d; color: #93919f; border-color: var(--border); cursor: default;
+  }
+  @keyframes issue-shine { to { background-position: 100% 50%; } }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    button.issue:not(:disabled) { animation: none; }
+  }
 
-  .status { font-size: 13.5px; margin: 10px 0 0; min-height: 19px; }
-  .status.err { color: var(--red); }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+  .status { font-size: 13px; margin: 10px 0 0; }
+  :is(.status, .hint):empty { margin: 0; }
+  .err { color: var(--red); }
   .status.ok { color: var(--green); }
 
+  .license-summary { display: grid; gap: 8px; margin: 0 0 14px; }
+  .license-summary div { display: grid; grid-template-columns: 62px 1fr; gap: 10px; }
+  .license-summary dt { color: var(--muted); font-size: 14px; }
+  .license-summary dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
   pre.license {
-    background: #1e2430; color: #dee4ee; border-radius: 12px; padding: 14px;
-    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
-    line-height: 1.5; white-space: pre-wrap; word-break: break-all;
-    max-height: 210px; overflow: auto; margin: 0 0 12px;
+    background: var(--control); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    font: 11.5px/1.5 ui-monospace, Consolas, monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    max-height: 210px; overflow: auto; margin: 0 0 12px; user-select: text;
   }
 
   .log-item {
-    font-size: 12.5px; color: var(--muted); padding: 8px 0;
-    border-bottom: 1px solid #eef1f6;
+    font-size: 13px; color: var(--muted); padding: 8px 0; overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--border);
   }
   .log-item:last-child { border-bottom: 0; }
   .log-item b { color: var(--ink); font-weight: 600; }
 
   .hidden { display: none !important; }
-  .center { text-align: center; }
   .mt { margin-top: 12px; }
+  .version { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 </style>
 </head>
 <body>
 
 <header>
-  <img src="icon-192.png" alt="">
-  <div>
-    <h1>S Optimization</h1>
-    <p>Выпуск лицензий · <span id="app-version">версия</span></p>
+  <div class="header-content">
+    <img src="logo.png" alt="" width="42" height="42">
+    <div>
+      <h1>Генератор лицензий S</h1>
+      <p>Офлайн-активация S Optimization</p>
+    </div>
   </div>
 </header>
 
 <main>
-
-  <!-- ЭКРАН 1: первый запуск, загрузка ключа -->
   <section id="screen-setup" class="hidden">
     <div class="card">
       <h2>Настройка</h2>
-      <p class="hint" style="margin-top:0">
+      <p class="hint">
         Один раз загрузите приватный ключ и придумайте пароль.
         Ключ сохранится в этом браузере в зашифрованном виде.
       </p>
@@ -120,7 +158,7 @@
         <textarea id="setup-key" class="mono" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
         <p class="hint">Вставьте содержимое файла или выберите его ниже.</p>
       </div>
-      <button class="ghost" id="btn-pick-key">Выбрать файл ключа</button>
+      <button id="btn-pick-key">Выбрать файл ключа</button>
       <input type="file" id="file-key" accept=".pem,.key,.txt" class="hidden">
       <div class="field mt">
         <label for="setup-pass">Пароль для ключа</label>
@@ -130,97 +168,84 @@
         <label for="setup-pass2">Повторите пароль</label>
         <input type="password" id="setup-pass2" autocomplete="new-password">
       </div>
-      <button class="primary" id="btn-save-key">СОХРАНИТЬ КЛЮЧ</button>
-      <p class="status" id="setup-status"></p>
+      <button class="primary" id="btn-save-key">Сохранить ключ</button>
+      <p class="status" id="setup-status" role="status"></p>
     </div>
   </section>
 
-  <!-- ЭКРАН 2: разблокировка -->
   <section id="screen-unlock" class="hidden">
     <div class="card">
       <h2>Разблокировка</h2>
-      <p class="hint" style="margin-top:0">Введите пароль, чтобы расшифровать ключ.</p>
+      <p class="hint">Введите пароль, чтобы расшифровать ключ.</p>
       <div class="field mt">
         <label for="unlock-pass">Пароль</label>
         <input type="password" id="unlock-pass" autocomplete="current-password">
       </div>
-      <button class="primary" id="btn-unlock">РАЗБЛОКИРОВАТЬ</button>
-      <p class="status" id="unlock-status"></p>
-      <button class="ghost mt" id="btn-reset">Забыл пароль — загрузить ключ заново</button>
+      <button class="primary" id="btn-unlock">Разблокировать</button>
+      <p class="status" id="unlock-status" role="status"></p>
+      <button class="mt" id="btn-reset">Забыл пароль — загрузить ключ заново</button>
     </div>
   </section>
 
-  <!-- ЭКРАН 3: выпуск -->
   <section id="screen-main" class="hidden">
-    <div class="card">
+    <form class="card" id="license-form" novalidate>
       <h2>Новая лицензия</h2>
       <div class="field">
-        <label for="machine-id">ID компьютера клиента</label>
-        <input id="machine-id" class="mono" placeholder="2A33-DC8B-4E78-763A-8BF4-0A4C-9753-E901"
-               autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <label for="machine-id">ID компьютера</label>
+        <textarea id="machine-id" class="mono id-input" rows="2" autocapitalize="characters"
+                  autocomplete="off" spellcheck="false" aria-describedby="id-hint" required></textarea>
+        <p class="hint" id="id-hint" aria-live="polite">32 символа от 0 до 9 и от A до F.</p>
       </div>
       <div class="field">
         <label for="client-name">Имя клиента</label>
-        <input id="client-name" placeholder="Иванов Иван">
+        <input id="client-name" autocomplete="off" autocapitalize="words" aria-describedby="name-hint" required>
+        <p class="hint err" id="name-hint" aria-live="polite"></p>
       </div>
-      <div class="field">
-        <label for="tier">Тариф</label>
-        <select id="tier">
-          <option value="standard">Стандарт — бессрочная</option>
-          <option value="standard30">Стандарт — свой срок (до 30 дней)</option>
-          <option value="plus">Стандарт Плюс — бессрочная</option>
-          <option value="premium">Премиум — бессрочная</option>
-        </select>
-        <p class="hint" id="tier-hint">Все функции, бессрочно.</p>
-      </div>
-      <div class="field hidden" id="days-field">
-        <label for="days">Срок, дней</label>
-        <input id="days" type="number" inputmode="numeric" min="1" max="30" value="30">
-        <p class="hint">От 1 до 30 дней.</p>
-      </div>
-      <button class="primary" id="btn-issue">ВЫПУСТИТЬ ЛИЦЕНЗИЮ</button>
-      <p class="status" id="issue-status"></p>
-    </div>
-
-    <div class="card hidden" id="result-card">
-      <h2>Готовая лицензия</h2>
-      <pre class="license" id="license-text"></pre>
-      <button class="primary" id="btn-save">Скачать .key</button>
-      <div class="row mt">
-        <button class="ghost" id="btn-copy">Копировать</button>
-        <button class="ghost" id="btn-next">Ещё одну</button>
-      </div>
-      <p class="status" id="result-status"></p>
-    </div>
-
-    <div class="card">
-      <h2>Промокод</h2>
-      <div class="field">
-        <label for="promo-days">Срок, дней (от 1 до 10)</label>
-        <input id="promo-days" type="number" inputmode="numeric" min="1" max="10" value="3">
-        <p class="hint">Код не привязан к компьютеру.</p>
-      </div>
-      <button class="primary" id="btn-promo">СОЗДАТЬ ПРОМОКОД</button>
-      <p class="status" id="promo-status"></p>
-      <div class="hidden" id="promo-result">
-        <pre class="license" id="promo-text"></pre>
+      <fieldset class="tier-field" aria-describedby="tier-hint">
+        <legend>Тариф</legend>
         <div class="row">
-          <button class="ghost" id="btn-promo-copy">Копировать</button>
-          <button class="ghost" id="btn-promo-save">Скачать .txt</button>
+          <label class="tier-option"><input type="radio" name="tier" value="standard" required>Стандарт</label>
+          <label class="tier-option"><input type="radio" name="tier" value="pro" required>PRO</label>
         </div>
+        <p class="hint" id="tier-hint">Оба тарифа бессрочные.</p>
+      </fieldset>
+      <button class="primary issue" id="btn-issue" type="submit" disabled>Выпустить лицензию</button>
+      <p class="status" id="issue-status" role="status"></p>
+    </form>
+
+    <div class="card" id="result-card">
+      <h2 id="result-title" tabindex="-1">Готовая лицензия</h2>
+      <p class="hint" id="result-empty">Готовая лицензия появится здесь после выпуска.</p>
+      <div class="hidden" id="result-details">
+        <dl class="license-summary">
+          <div><dt>Клиент</dt><dd id="result-name"></dd></div>
+          <div><dt>Тариф</dt><dd id="result-tier"></dd></div>
+          <div><dt>Срок</dt><dd>Бессрочно</dd></div>
+        </dl>
+        <pre class="license" id="license-text" tabindex="0" aria-label="Текст лицензии"></pre>
+        <div class="row">
+          <button id="btn-copy">Копировать</button>
+          <button class="primary" id="btn-save">Скачать .key</button>
+        </div>
+        <p class="status" id="result-status" role="status"></p>
+        <button class="mt" id="btn-next">Ещё одну</button>
       </div>
     </div>
 
     <div class="card">
       <h2>Последние выдачи</h2>
       <div id="log-list" class="hint">Пока пусто.</div>
-      <button class="ghost mt" id="btn-update">Проверить обновление</button>
-      <button class="ghost mt" id="btn-lock">Заблокировать ключ</button>
+    </div>
+
+    <div class="card">
+      <button id="btn-lock">Заблокировать ключ</button>
+      <button class="mt" id="btn-update">Проверить обновление</button>
+      <p class="status" id="update-status" role="status"></p>
+      <p class="version">Версия <span id="app-version"></span></p>
     </div>
   </section>
-
 </main>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

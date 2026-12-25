@@ -5,13 +5,15 @@
    версия появлялась сразу, а не через сутки. Из кеша — только если
    сети нет. */
 
-const CACHE_VERSION = 'sopt-lic-v3';
+const CACHE_PREFIX = 'sopt-lic-';
+const CACHE_VERSION = CACHE_PREFIX + 'v4';
 
 const FILES = [
   './',
   './index.html',
-  './app.js',
+  './app.js?v=4',
   './manifest.webmanifest',
+  './logo.png',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png'
@@ -20,7 +22,9 @@ const FILES = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_VERSION).then(function (cache) {
-      return cache.addAll(FILES);
+      return cache.addAll(FILES.map(function (path) {
+        return new Request(new URL(path, self.location.href), { cache: 'reload' });
+      }));
     }).then(function () {
       return self.skipWaiting();
     })
@@ -29,51 +33,49 @@ self.addEventListener('install', function (event) {
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(
-    caches.keys().then(function (keys) {
+    self.clients.claim().then(function () {
+      return caches.keys();
+    }).then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        if (k !== CACHE_VERSION) return caches.delete(k);
+        if (k.startsWith(CACHE_PREFIX) && k !== CACHE_VERSION) return caches.delete(k);
       }));
-    }).then(function () {
-      return self.clients.claim();
     })
   );
 });
 
-function isFreshNeeded(request, url) {
-  if (request.mode === 'navigate') return true;
-  if (url.pathname === '/' || url.pathname.endsWith('/')) return true;
-  return /\.(html|js|webmanifest)$/i.test(url.pathname);
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE_VERSION);
+  try {
+    const response = await fetch(request, { cache: 'no-store' });
+    if (response.ok) await cache.put(request, response.clone()).catch(function () {});
+    return response;
+  } catch (e) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    if (request.mode === 'navigate') {
+      const index = await cache.match('./index.html');
+      if (index) return index;
+    }
+    return Response.error();
+  }
 }
 
 self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  if (!url.href.startsWith(self.registration.scope)) return;
 
-  if (isFreshNeeded(event.request, url)) {
-    event.respondWith(
-      fetch(event.request, { cache: 'no-store' })
-        .then(function (resp) {
-          const copy = resp.clone();
-          caches.open(CACHE_VERSION).then(function (cache) {
-            cache.put(event.request, copy);
-          });
-          return resp;
-        })
-        .catch(function () {
-          return caches.match(event.request).then(function (cached) {
-            return cached || caches.match('./index.html');
-          });
-        })
-    );
+  if (event.request.mode === 'navigate' || /\.(html|js|webmanifest)$/i.test(url.pathname)) {
+    event.respondWith(networkFirst(event.request));
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then(function (cached) {
-      if (cached) return cached;
-      return fetch(event.request);
+    caches.open(CACHE_VERSION).then(function (cache) {
+      return cache.match(event.request);
+    }).then(function (cached) {
+      return cached || fetch(event.request);
     })
   );
 });

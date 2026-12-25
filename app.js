@@ -6,20 +6,16 @@
 const STORE_KEY = 'sopt.keyblob.v1';
 const STORE_LOG = 'sopt.log.v1';
 const ITER = 200000;
-const APP_VERSION = 'v3';
+const APP_VERSION = 'v4';
 
 /* Тарифы. Код попадает в файл лицензии строкой TIER. */
-const TIERS = {
-  standard:   { label: 'Стандарт',                days: false, hint: 'Все функции, бессрочно.' },
-  standard30: { label: 'Стандарт',                days: true,  hint: 'Те же функции, срок от 1 до 30 дней.' },
-  plus:       { label: 'Стандарт Плюс',           days: false, hint: 'Всё из Стандарта плюс функции Плюс.' },
-  premium:    { label: 'Премиум',                 days: false, hint: 'Всё из Плюс, новые функции раньше остальных.' }
-};
+const TIERS = { standard: 'Стандарт', pro: 'PRO' };
 
 let signingKey = null;
-let lastLicense = '';
-let lastName = '';
-let lastPromo = '';
+let result = null;
+let issuing = false;
+let formRevision = 0;
+let submittedIdentity = false;
 
 // ---------------- утилиты ----------------
 
@@ -40,28 +36,25 @@ function bytesFromB64(b64) {
   return out;
 }
 
-function normalizeId(raw) {
-  const c = (raw || '').toUpperCase().replace(/[^0-9A-F]/g, '');
-  return c.length === 32 ? c : null;
+function validateId(raw) {
+  const id = raw.replace(/[- \t\r\n]/g, '');
+  if (/[^0-9a-f]/i.test(id)) {
+    return { error: 'В ID есть недопустимый символ. Используйте 0–9 и A–F.' };
+  }
+  if (id.length !== 32) {
+    return { error: 'Символов в ID: ' + id.length + ' из 32.' };
+  }
+  return { value: id.toUpperCase() };
+}
+
+function normalizeName(raw) {
+  const name = raw.trim();
+  return /[\u0000-\u001f\u007f-\u009f]/.test(name) ? '' : name;
 }
 
 function formatDate(d) {
   const p = n => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-}
-
-function addDays(d, n) {
-  const c = new Date(d.getTime());
-  c.setDate(c.getDate() + n);
-  return c;
-}
-
-function randomHex(n) {
-  const bytes = new Uint8Array(Math.ceil(n / 2));
-  crypto.getRandomValues(bytes);
-  let s = '';
-  for (let i = 0; i < bytes.length; i++) s += bytes[i].toString(16).padStart(2, '0');
-  return s.slice(0, n).toUpperCase();
 }
 
 function pemToDer(pem) {
@@ -118,26 +111,16 @@ async function importSigningKey(pem) {
 
 // ---------------- формирование лицензии ----------------
 
-function trimDays(value, max) {
-  let d = parseInt(value, 10);
-  if (isNaN(d) || d < 1) d = max;
-  if (d > max) d = max;
-  return d;
-}
-
-function buildPayload(id32, name, tier, days) {
-  let text = 'SOPT-LIC1\n' +
+function buildPayload(id, name, tier, date) {
+  return 'SOPT-LIC1\n' +
     'NAME=' + b64FromText(name) + '\n' +
-    'ISSUED=' + formatDate(new Date()) + '\n' +
-    'TIER=' + tier + '\n';
-
-  if (days > 0) text += 'EXPIRES=' + formatDate(addDays(new Date(), days - 1)) + '\n';
-
-  return text +
-    'C1=' + id32.slice(0, 8) + '\n' +
-    'C2=' + id32.slice(8, 16) + '\n' +
-    'C3=' + id32.slice(16, 24) + '\n' +
-    'C4=' + id32.slice(24, 32);
+    'CLIENT=' + name + '\n' +
+    'ISSUED=' + date + '\n' +
+    'TIER=' + tier + '\n' +
+    'C1=' + id.slice(0, 8) + '\n' +
+    'C2=' + id.slice(8, 16) + '\n' +
+    'C3=' + id.slice(16, 24) + '\n' +
+    'C4=' + id.slice(24, 32);
 }
 
 async function sign(payload) {
@@ -147,30 +130,6 @@ async function sign(payload) {
     new TextEncoder().encode(payload));
   // WebCrypto отдаёт «сырую» подпись r||s — именно это ждёт программа
   return payload + '\nSIG=' + b64FromBytes(new Uint8Array(sig)) + '\n';
-}
-
-async function makeLicense(idRaw, name, tierCode, daysValue) {
-  if (!signingKey) throw new Error('ключ не разблокирован');
-
-  const id32 = normalizeId(idRaw);
-  if (!id32) throw new Error('ID должен содержать 32 hex-символа');
-
-  let tier = TIERS[tierCode] ? tierCode : 'standard';
-  let days = TIERS[tier].days ? trimDays(daysValue, 30) : 0;
-
-  return sign(buildPayload(id32, name, tier, days));
-}
-
-async function makePromo(daysValue) {
-  if (!signingKey) throw new Error('ключ не разблокирован');
-
-  const days = trimDays(daysValue, 10);
-  const payload = 'SOPT-TRIAL1\n' +
-    'DAYS=' + days + '\n' +
-    'ISSUED=' + formatDate(new Date()) + '\n' +
-    'NO=' + randomHex(8);
-
-  return sign(payload);
 }
 
 // ---------------- журнал ----------------
@@ -286,66 +245,90 @@ async function unlock() {
     document.getElementById('unlock-pass').value = '';
     setStatus('unlock-status', '');
     show('screen-main');
+    updateIssueForm();
     renderLog();
   } catch (e) {
     setStatus('unlock-status', 'Неверный пароль или повреждённый ключ', 'err');
   }
 }
 
-function selectedTier() {
-  const el = document.getElementById('tier');
-  return el && TIERS[el.value] ? el.value : 'standard';
+function updateIssueForm() {
+  const idInput = document.getElementById('machine-id');
+  const nameInput = document.getElementById('client-name');
+  const id = validateId(idInput.value);
+  const name = normalizeName(nameInput.value);
+  const checkedTier = document.querySelector('input[name="tier"]:checked');
+  const tier = checkedTier && Object.hasOwn(TIERS, checkedTier.value) ? checkedTier.value : '';
+
+  const idError = idInput.value && id.error;
+  const idHint = document.getElementById('id-hint');
+  idHint.textContent = idError || (id.value ? 'Формат ID верный.' : '32 символа от 0 до 9 и от A до F.');
+  idHint.classList.toggle('err', Boolean(idError));
+  idInput.setAttribute('aria-invalid', String(Boolean(idError)));
+
+  const nameError = Boolean(nameInput.value && !name);
+  nameInput.setAttribute('aria-invalid', String(nameError));
+  document.getElementById('name-hint').textContent = nameError ? 'Введите имя клиента одной строкой.' : '';
+
+  document.getElementById('btn-issue').disabled = !signingKey || issuing || !id.value || !name || !tier;
+  return { id: id.value, name: name, tier: tier };
 }
 
-function updateTierFields() {
-  const code = selectedTier();
-  const info = TIERS[code];
-  const hint = document.getElementById('tier-hint');
-  const daysField = document.getElementById('days-field');
-
-  if (hint) hint.textContent = info.hint;
-  if (daysField) daysField.classList.toggle('hidden', !info.days);
+function clearResult() {
+  result = null;
+  document.getElementById('result-details').classList.add('hidden');
+  document.getElementById('result-empty').classList.remove('hidden');
+  document.getElementById('result-name').textContent = '';
+  document.getElementById('result-tier').textContent = '';
+  document.getElementById('license-text').textContent = '';
+  setStatus('result-status', '');
 }
 
-async function issue() {
-  const idRaw = document.getElementById('machine-id').value;
-  const id = normalizeId(idRaw);
-  if (!id) {
-    setStatus('issue-status', 'ID должен содержать 32 hex-символа', 'err');
-    return;
+function onFormEdit(event) {
+  if (submittedIdentity && event?.target.matches('#machine-id, #client-name')) {
+    const selected = document.querySelector('input[name="tier"]:checked');
+    if (selected) selected.checked = false;
+    submittedIdentity = false;
   }
+  formRevision++;
+  clearResult();
+  setStatus('issue-status', '');
+  updateIssueForm();
+}
 
-  const nameInput = document.getElementById('client-name').value.trim();
-  const name = nameInput || 'Клиент';
-  const tierCode = selectedTier();
-  const daysValue = document.getElementById('days').value;
+async function issue(event) {
+  event.preventDefault();
+  const { id, name, tier } = updateIssueForm();
+  if (!signingKey || issuing || !id || !name || !tier) return;
+
+  const revision = formRevision;
+  const date = formatDate(new Date());
+  const tierLabel = TIERS[tier];
+  clearResult();
+  submittedIdentity = true;
+  issuing = true;
+  updateIssueForm();
+  setStatus('issue-status', 'Выпускаю лицензию…');
 
   try {
-    const license = await makeLicense(id, name, tierCode, daysValue);
-    lastLicense = license;
-    lastName = name;
-    document.getElementById('license-text').textContent = license;
-    document.getElementById('result-card').classList.remove('hidden');
+    const license = await sign(buildPayload(id, name, tier, date));
+    if (formRevision !== revision) return;
+
+    result = { license: license, name: name };
+    document.getElementById('result-name').textContent = name;
+    document.getElementById('result-tier').textContent = tierLabel;
+    document.getElementById('license-text').textContent = result.license;
+    document.getElementById('result-empty').classList.add('hidden');
+    document.getElementById('result-details').classList.remove('hidden');
     setStatus('issue-status', '');
-    setStatus('result-status', '');
-    pushLog({ name: name, id: id, date: formatDate(new Date()), tier: TIERS[tierCode].label });
-    document.getElementById('result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    pushLog({ name: name, id: id, date: date, tier: tierLabel });
+    document.getElementById('result-title').focus({ preventScroll: true });
+    document.getElementById('result-card').scrollIntoView({ block: 'nearest' });
   } catch (e) {
-    setStatus('issue-status', 'Ошибка: ' + e.message, 'err');
-  }
-}
-
-async function issuePromo() {
-  const days = document.getElementById('promo-days').value;
-
-  try {
-    const code = await makePromo(days);
-    lastPromo = code;
-    document.getElementById('promo-text').textContent = code;
-    document.getElementById('promo-result').classList.remove('hidden');
-    setStatus('promo-status', 'Промокод готов.', 'ok');
-  } catch (e) {
-    setStatus('promo-status', 'Ошибка: ' + e.message, 'err');
+    if (formRevision === revision) setStatus('issue-status', 'Ошибка: ' + e.message, 'err');
+  } finally {
+    issuing = false;
+    updateIssueForm();
   }
 }
 
@@ -367,71 +350,58 @@ function downloadText(name, text) {
 }
 
 function download() {
-  if (!lastLicense) return;
-  downloadText('license_' + fileSafe(lastName) + '.key', lastLicense);
+  if (!result) return;
+  downloadText('license_' + fileSafe(result.name) + '.key', result.license);
   setStatus('result-status', 'Файл скачан. Отправьте его клиенту.', 'ok');
 }
 
 async function copyLicense() {
-  if (!lastLicense) return;
+  const current = result;
+  if (!current) return;
   try {
-    await navigator.clipboard.writeText(lastLicense);
-    setStatus('result-status', 'Скопировано в буфер обмена.', 'ok');
+    await navigator.clipboard.writeText(current.license);
+    if (result === current) setStatus('result-status', 'Скопировано в буфер обмена.', 'ok');
   } catch (e) {
-    setStatus('result-status', 'Не удалось скопировать — выделите текст вручную.', 'err');
+    if (result === current) setStatus('result-status', 'Не удалось скопировать — выделите текст вручную.', 'err');
   }
 }
 
-function downloadPromo() {
-  if (!lastPromo) return;
-  downloadText('promo_' + document.getElementById('promo-days').value + 'd.txt', lastPromo);
-  setStatus('promo-status', 'Файл скачан.', 'ok');
-}
-
-async function copyPromo() {
-  if (!lastPromo) return;
-  try {
-    await navigator.clipboard.writeText(lastPromo);
-    setStatus('promo-status', 'Скопировано в буфер обмена.', 'ok');
-  } catch (e) {
-    setStatus('promo-status', 'Не удалось скопировать — выделите текст вручную.', 'err');
-  }
+function resetLicenseForm() {
+  document.getElementById('license-form').reset();
+  submittedIdentity = false;
+  onFormEdit();
 }
 
 function nextOne() {
-  document.getElementById('machine-id').value = '';
-  document.getElementById('client-name').value = '';
-  document.getElementById('result-card').classList.add('hidden');
-  lastLicense = '';
-  setStatus('issue-status', '');
+  resetLicenseForm();
   document.getElementById('machine-id').focus();
 }
 
 async function checkUpdate() {
-  setStatus('promo-status', 'Проверяю обновление…', '');
+  const button = document.getElementById('btn-update');
+  button.disabled = true;
+  setStatus('update-status', 'Проверяю обновление…');
 
   try {
+    if (!navigator.onLine) throw new Error('Нет подключения');
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) await reg.update();
     }
-  } catch (e) {}
-
-  try {
-    if (window.caches) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(function (k) { return caches.delete(k); }));
-    }
-  } catch (e) {}
-
-  location.replace(location.pathname + '?v=' + Date.now());
+    location.reload();
+  } catch (e) {
+    setStatus('update-status', 'Не удалось проверить обновление. Проверьте подключение к интернету.', 'err');
+    button.disabled = false;
+  }
 }
 
 function lock() {
   signingKey = null;
+  resetLicenseForm();
   document.getElementById('unlock-pass').value = '';
   setStatus('unlock-status', '');
   show('screen-unlock');
+  document.getElementById('unlock-pass').focus();
 }
 
 function resetKey() {
@@ -462,7 +432,9 @@ function init() {
   document.getElementById('btn-save-key').addEventListener('click', saveKey);
   document.getElementById('btn-unlock').addEventListener('click', unlock);
   document.getElementById('btn-reset').addEventListener('click', resetKey);
-  document.getElementById('btn-issue').addEventListener('click', issue);
+  const form = document.getElementById('license-form');
+  form.addEventListener('submit', issue);
+  form.addEventListener('input', onFormEdit);
   document.getElementById('btn-save').addEventListener('click', download);
   document.getElementById('btn-copy').addEventListener('click', copyLicense);
   document.getElementById('btn-next').addEventListener('click', nextOne);
@@ -472,12 +444,7 @@ function init() {
   const versionEl = document.getElementById('app-version');
   if (versionEl) versionEl.textContent = APP_VERSION;
 
-  document.getElementById('btn-promo').addEventListener('click', issuePromo);
-  document.getElementById('btn-promo-copy').addEventListener('click', copyPromo);
-  document.getElementById('btn-promo-save').addEventListener('click', downloadPromo);
-
-  document.getElementById('tier').addEventListener('change', updateTierFields);
-  updateTierFields();
+  updateIssueForm();
 
   document.getElementById('unlock-pass').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') unlock();
